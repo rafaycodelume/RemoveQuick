@@ -297,3 +297,20 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   .footer-shine { animation: none; }
   .review-dissolve { transition: none; }
 }
+
+@keyframes case-enter {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes case-bar-grow {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+.case-enter { animation: case-enter 420ms ease both; }
+.case-bar { transform-origin: left; animation: case-bar-grow 850ms cubic-bezier(.2,.75,.2,1) both; }
+.case-visual {
+  background-image: radial-gradient(ellipse at 100% 0%, rgba(139,92,246,.24), transparent 55%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .case-enter, .case-bar { animation: none; }
+}

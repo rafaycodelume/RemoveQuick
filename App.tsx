@@ -20,6 +20,92 @@ async function api(action: string, args: Record<string, unknown>) {
   return json.data;
 }
 
+const publicCaseStudies = [
+  {
+    name: 'RAM Partners',
+    industry: 'Residential property',
+    before: 3.3,
+    after: 4.2,
+    removed: '845',
+    period: 'Aug 2023 – Mar 2025',
+    source: 'https://7344113.fs1.hubspotusercontent-na1.net/hubfs/7344113/Amplify%20Review%20Removal%20Case%20Study%20-%20Updated%20April%202025.pdf',
+    description: 'Zumper reports an increase in average rating during its review management work with RAM Partners.',
+  },
+  {
+    name: 'Avenue5 Residential',
+    industry: 'Residential property',
+    before: 3.2,
+    after: 3.4,
+    removed: '235',
+    period: 'Jul 2024 – Feb 2025',
+    source: 'https://multifamily.zumper.com/hubfs/Ave5%20RR%20Case%20Study.pdf?hsLang=en',
+    description: 'Zumper reports results across 15 Avenue5 properties and multiple review platforms.',
+  },
+];
+
+function CaseStudies() {
+  const [selected, setSelected] = useState(0);
+  const study = publicCaseStudies[selected];
+  return (
+    <section className="mt-20 border-t border-[var(--line)] pt-16 lg:mt-24">
+      <Reveal>
+        <Eyebrow number="04" label="Published case studies" />
+        <SectionTitle>Rating changes in real businesses.</SectionTitle>
+        <p className="mt-4 max-w-2xl text-[16px] leading-[1.6] text-[var(--muted)]">
+          Explore publicly reported review management results. These examples were published by Zumper and are independent of Remove Quick.
+        </p>
+      </Reveal>
+      <Reveal delay={80}>
+        <div className="mt-10 overflow-hidden rounded-[24px] border border-[var(--line)] bg-white shadow-[var(--shadow-card)]">
+          <div className="flex flex-wrap gap-2 border-b border-[var(--line)] p-4 sm:p-6" aria-label="Choose a case study">
+            {publicCaseStudies.map((item, index) => (
+              <button key={item.name} type="button" aria-pressed={selected === index} onClick={() => setSelected(index)}
+                className={`rounded-full px-4 py-2 text-sm font-semibold transition-all duration-300 ${selected === index ? 'bg-[var(--primary)] text-white shadow-[var(--shadow-primary)]' : 'bg-[var(--lavender)] text-[var(--primary-strong)] hover:bg-[var(--lavender-2)]'}`}>
+                {item.name}
+              </button>
+            ))}
+          </div>
+          <div key={study.name} className="case-enter grid lg:grid-cols-2">
+            <div className="p-6 sm:p-10">
+              <p className="label-caps text-[var(--primary)]">{study.industry}</p>
+              <h3 className="mt-3 text-[clamp(1.7rem,3vw,2.5rem)] font-[650] tracking-[-0.03em]">{study.name}</h3>
+              <p className="mt-3 leading-relaxed text-[var(--muted)]">{study.description}</p>
+              <div className="mt-6 grid grid-cols-2 gap-4 border-t border-[var(--line)] pt-5">
+                <div><p className="text-sm text-[var(--muted)]">Reviews removed</p><p className="mt-1 text-2xl font-semibold">{study.removed}</p></div>
+                <div><p className="text-sm text-[var(--muted)]">Reported period</p><p className="mt-1 text-sm font-semibold">{study.period}</p></div>
+              </div>
+              <a href={study.source} target="_blank" rel="noreferrer" className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-[var(--primary)] underline underline-offset-4">
+                Read published case study <ArrowRight size={15} />
+              </a>
+            </div>
+            <div className="case-visual relative overflow-hidden bg-[var(--plum-deep)] p-6 text-white sm:p-10">
+              <div aria-hidden className="absolute -right-16 -top-16 h-48 w-48 rounded-full bg-[#8b5cf6]/30 blur-3xl" />
+              <p className="label-caps relative text-[#c4b5fd]">Average rating before / after</p>
+              <div className="relative mt-7 space-y-6" role="img" aria-label={`Rating increased from ${study.before} to ${study.after} out of 5`}>
+                {[{ label: 'Before', rating: study.before }, { label: 'After', rating: study.after }].map((bar, index) => (
+                  <div key={bar.label}>
+                    <div className="mb-2 flex items-end justify-between">
+                      <span className="text-sm text-white/75">{bar.label}</span>
+                      <span className="text-3xl font-semibold tabular-nums">{bar.rating.toFixed(1)} <span className="text-sm font-normal text-white/60">/ 5</span></span>
+                    </div>
+                    <div className="h-4 overflow-hidden rounded-full bg-white/10">
+                      <div className={`case-bar h-full rounded-full ${index ? 'bg-gradient-to-r from-[#8b5cf6] to-[#ddd6fe]' : 'bg-[#77649f]'}`}
+                        style={{ width: (bar.rating / 5 * 100) + '%', animationDelay: index * 140 + 'ms' }} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <p className="relative mt-7 inline-flex rounded-full bg-white/10 px-4 py-2 text-sm font-semibold text-[#ddd6fe]">
+                +{(study.after - study.before).toFixed(1)} rating points
+              </p>
+              <p className="relative mt-4 text-xs leading-relaxed text-white/65">Provider-reported averages across platforms. Individual results may vary.</p>
+            </div>
+          </div>
+        </div>
+      </Reveal>
+    </section>
+  );
+}
 function Stars({ value, size = 16, pop = false }: { value: number; size?: number; pop?: boolean }) {
   return (
     <span className="inline-flex items-center gap-[2px]" aria-label={`${value} out of 5 stars`}>
@@ -1221,6 +1307,8 @@ export default function App() {
               </div>
             </Reveal>
 
+            <CaseStudies />
+
             <div className="mt-20 lg:mt-24">
               <Reveal>
                 <h3 className="text-[clamp(1.6rem,3.5vw,2.25rem)] font-[650] tracking-[-0.03em]">
@@ -1775,6 +1863,7 @@ export default function App() {
     </div>
   );
 }
+
 
 
 
