@@ -574,7 +574,7 @@ export default function App() {
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [openType, setOpenType] = useState<number | null>(0);
   const [legal, setLegal] = useState<'privacy' | 'terms' | null>(null);
-  const [requestCount, setRequestCount] = useState<number | null>(null);
+
   const [estRating, setEstRating] = useState(3.8);
   const [estTotal, setEstTotal] = useState(213);
   const [estRemove, setEstRemove] = useState(6);
@@ -657,18 +657,7 @@ export default function App() {
     return () => cleanups.forEach((c) => c());
   }, []);
 
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const data = (await api("records.list", { collection: 'audit_requests' })) as { count?: number };
-        if (!cancelled && typeof data?.count === 'number') setRequestCount(data.count);
-      } catch {
-        /* count is optional; the form still works */
-      }
-    })();
-    return () => { cancelled = true; };
-  }, []);
+
 
   useEffect(() => {
     const el = formSectionRef.current;
@@ -740,11 +729,11 @@ export default function App() {
       contact: form.contact.trim(),
       review_text: form.review.trim(),
       urgent,
-      requested_at: new Date().toISOString(),
+
     };
     setSubmitError(null);
     setSubmitting(true);
-    const payload = JSON.stringify(value);
+    const payload = JSON.stringify({ ...value, requested_at: undefined });
     if (!idempotencyRef.current || idempotencyRef.current.payload !== payload) {
       idempotencyRef.current = {
         key: `audit-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
@@ -759,7 +748,7 @@ export default function App() {
       });
       idempotencyRef.current = null;
       setSubmitted(true);
-      setRequestCount((c) => (c === null ? c : c + 1));
+
     } catch (err) {
       setSubmitError(
         err instanceof Error
@@ -1462,11 +1451,7 @@ export default function App() {
                   Confidential: we only use these details to audit your review and contact you
                   about it. We never ask for your Google password.
                 </p>
-                {requestCount !== null && requestCount > 0 && (
-                  <p className="mt-4 text-sm text-white/60">
-                    {requestCount} free audit {requestCount === 1 ? 'request' : 'requests'} received so far.
-                  </p>
-                )}
+
               </div>
             </Reveal>
 
@@ -1787,5 +1772,6 @@ export default function App() {
     </div>
   );
 }
+
 
 

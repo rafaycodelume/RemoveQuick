@@ -1,54 +1,62 @@
 import { NextResponse } from 'next/server';
-import { mkdir, readFile, appendFile } from 'node:fs/promises';
-import path from 'node:path';
 
 export const runtime = 'nodejs';
-export const dynamic = 'force-dynamic';
-
-type Entry = { key: string; value: Record<string, unknown> };
-const directory = path.join(process.cwd(), 'data');
-const file = path.join(directory, 'audit-requests.jsonl');
-let queue: Promise<unknown> = Promise.resolve();
-
-async function entries(): Promise<Entry[]> {
-  try {
-    const content = await readFile(file, 'utf8');
-    return content.split('\n').filter(Boolean).map((line) => JSON.parse(line) as Entry);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
-    throw error;
-  }
-}
 
 export async function POST(request: Request) {
+  const apiKey = process.env.RESEND_API_KEY;
+  const from = process.env.AUDIT_EMAIL_FROM;
+  const to = process.env.AUDIT_EMAIL_TO;
+  if (!apiKey || !from || !to) {
+    return NextResponse.json({ error: 'Email delivery is not configured yet.' }, { status: 503 });
+  }
+
+  let body;
   try {
-    const body = await request.json();
-    if (body?.args?.collection !== 'audit_requests') {
-      return NextResponse.json({ error: 'Unknown collection.' }, { status: 400 });
-    }
-    if (body.action === 'records.list') {
-      return NextResponse.json({ data: { count: (await entries()).length } });
-    }
-    if (body.action === 'records.create') {
-      const value = body.args.value;
-      const key = body.args.idempotency_key;
-      if (!value || typeof value !== 'object' || typeof key !== 'string' ||
-          !['business_name', 'business_link', 'contact_name', 'contact'].every(
-            (field) => typeof value[field] === 'string' && value[field].trim().length > 0
-          )) {
-        return NextResponse.json({ error: 'Missing required details.' }, { status: 400 });
-      }
-      const operation = queue.then(async () => {
-        if ((await entries()).some((entry) => entry.key === key)) return;
-        await mkdir(directory, { recursive: true });
-        await appendFile(file, JSON.stringify({ key, value }) + '\n', 'utf8');
-      });
-      queue = operation.catch(() => {});
-      await operation;
-      return NextResponse.json({ data: { created: true } });
-    }
-    return NextResponse.json({ error: 'Unknown action.' }, { status: 400 });
+    body = await request.json();
   } catch {
-    return NextResponse.json({ error: 'Unable to process request.' }, { status: 500 });
+    return NextResponse.json({ error: 'Invalid request.' }, { status: 400 });
+  }
+
+  const value = body?.args?.value;
+  const key = body?.args?.idempotency_key;
+  const fields = ['business_name', 'business_link', 'contact_name', 'contact', 'review_text', 'requested_at'];
+  if (body?.action !== 'records.create' || body?.args?.collection !== 'audit_requests' ||
+      !value || typeof value !== 'object' || typeof key !== 'string' ||
+      !/^audit-[a-zA-Z0-9-]{1,100}$/.test(key) ||
+      !['business_name', 'business_link', 'contact_name', 'contact'].every(
+        (field) => typeof value[field] === 'string' && value[field].trim().length > 0
+      ) || fields.some((field) => value[field] != null && (typeof value[field] !== 'string' || value[field].length > 10000))) {
+    return NextResponse.json({ error: 'Please check your form details.' }, { status: 400 });
+  }
+
+  const text = [
+    'New Remove Quick audit request',
+    '',
+    'Business: ' + value.business_name,
+    'Google Maps link: ' + value.business_link,
+    'Contact name: ' + value.contact_name,
+    'Contact: ' + value.contact,
+    'Urgent: ' + (value.urgent === true ? 'Yes' : 'No'),
+    'Review: ' + (value.review_text || 'Not provided'),
+    'Requested at: ' + (value.requested_at || 'Not provided'),
+  ].join('\n');
+
+  try {
+    const response = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer ' + apiKey,
+        'Content-Type': 'application/json',
+        'Idempotency-Key': key,
+      },
+      body: JSON.stringify({ from, to: [to], subject: 'New Remove Quick audit request', text }),
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!response.ok) {
+      return NextResponse.json({ error: 'Email could not be sent. Please try again.' }, { status: 502 });
+    }
+    return NextResponse.json({ data: { created: true } });
+  } catch {
+    return NextResponse.json({ error: 'Email could not be sent. Please try again.' }, { status: 502 });
   }
 }
