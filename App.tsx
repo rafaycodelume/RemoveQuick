@@ -1110,7 +1110,10 @@ export default function App() {
           <div className={`${wrap} ${sectionPad}`}>
             <Reveal>
               <Eyebrow number="03" label="Rating calculator" />
-              <SectionTitle>See what removal does to your rating.</SectionTitle>
+              <SectionTitle>How could removing 1-star reviews affect your rating?</SectionTitle>
+              <p className="mt-4 max-w-2xl text-[16px] leading-[1.6] text-[var(--muted)]">
+                Move the sliders to enter your current Google rating, total reviews, and the number of 1-star reviews to exclude. See an estimated rating update instantly.
+              </p>
             </Reveal>
 
             <Reveal delay={80}>
@@ -1772,6 +1775,7 @@ export default function App() {
     </div>
   );
 }
+
 
 
 
