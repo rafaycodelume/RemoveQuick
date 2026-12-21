@@ -20,6 +20,45 @@ async function api(action: string, args: Record<string, unknown>) {
   return json.data;
 }
 
+function CalculatorInput({ id, label, hint, value, min, max, step, change }: {
+  id: string; label: string; hint: string; value: number; min: number; max: number; step: number; change: (value: number) => void;
+}) {
+  const [draft, setDraft] = useState(String(value));
+  const editing = useRef(false);
+  useEffect(() => {
+    if (!editing.current) setDraft(String(value));
+  }, [value]);
+
+  function normalize(number: number) {
+    const rounded = step === 1 ? Math.round(number) : Math.round(number * 10) / 10;
+    return Math.min(max, Math.max(min, rounded));
+  }
+
+  return (
+    <div>
+      <label htmlFor={id} className="block text-sm font-semibold">{label}</label>
+      <input
+        id={id} type="number" min={min} max={max} step={step} value={draft}
+        aria-describedby={id + '-hint'}
+        onFocus={() => { editing.current = true; }}
+        onChange={(event) => {
+          setDraft(event.target.value);
+          const number = event.target.valueAsNumber;
+          if (Number.isFinite(number) && number >= min && number <= max) change(normalize(number));
+        }}
+        onBlur={() => {
+          editing.current = false;
+          const number = Number(draft);
+          const next = Number.isFinite(number) && draft.trim() ? normalize(number) : value;
+          change(next);
+          setDraft(String(next));
+        }}
+        className="mt-2 w-full rounded-xl border border-[var(--line)] bg-[var(--paper)] px-4 py-3 text-lg font-semibold tabular-nums focus:border-[var(--primary)] sm:max-w-[220px]"
+      />
+      <p id={id + '-hint'} className="mt-1.5 text-sm text-[var(--muted)]">{hint}</p>
+    </div>
+  );
+}
 function Stars({ value, size = 16, pop = false }: { value: number; size?: number; pop?: boolean }) {
   return (
     <span className="inline-flex items-center gap-[2px]" aria-label={`${value} out of 5 stars`}>
@@ -761,15 +800,16 @@ export default function App() {
   }
 
   /* Rating estimator */
-  const estRemoveCapped = Math.min(estRemove, Math.max(0, estTotal - 1));
+  const maxRemovable = Math.min(estTotal - 1, Math.floor(((5 - estRating) * estTotal) / 4 + 0.000001));
+  const estRemoveCapped = Math.min(estRemove, Math.max(0, maxRemovable));
   const estNewRating =
     estTotal - estRemoveCapped > 0
       ? Math.min(5, Math.max(1, (estRating * estTotal - estRemoveCapped) / (estTotal - estRemoveCapped)))
       : estRating;
   const estGain = estNewRating - estRating;
-  const animatedRating = useAnimatedNumber(estNewRating);
-  const gaugeArc = Math.PI * 84;
-  const gaugeOffset = gaugeArc * (1 - (animatedRating - 1) / 4);
+
+
+
 
   const navLinks = [
     { label: 'How it works', href: '#how-it-works' },
@@ -1114,110 +1154,38 @@ export default function App() {
             </Reveal>
 
             <Reveal delay={80}>
-              <div className="mt-12 grid grid-cols-1 overflow-hidden rounded-[24px] border border-[var(--line)] bg-white shadow-[var(--shadow-card)] lg:grid-cols-[1.2fr_1fr]">
-                <div className="space-y-8 p-6 sm:p-10">
-                  {[
-                    { id: 'est-rating', label: 'Current rating', value: estRating.toFixed(1), min: 1, max: 5, step: 0.1, raw: estRating, onChange: (v: number) => setEstRating(v) },
-                    { id: 'est-total', label: 'Total reviews', value: String(estTotal), min: 10, max: 1000, step: 1, raw: estTotal, onChange: (v: number) => setEstTotal(v) },
-                    { id: 'est-remove', label: '1-star reviews to remove', value: String(estRemoveCapped), min: 0, max: 50, step: 1, raw: estRemove, onChange: (v: number) => setEstRemove(v) },
-                  ].map((s) => (
-                    <div key={s.id}>
-                      <div className="flex items-center justify-between gap-4">
-                        <label htmlFor={s.id} className="text-sm font-semibold">{s.label}</label>
-                        <span key={s.value} className="anim-badge-pop min-w-[52px] rounded-full bg-[var(--lavender-2)] px-3 py-1 text-center text-sm font-semibold tabular-nums text-[var(--primary-strong)]">
-                          {s.value}
-                        </span>
-                      </div>
-                      <div className="flex min-h-[48px] items-center">
-                        <input
-                          id={s.id}
-                          type="range"
-                          className="estimator-range w-full"
-                          style={{ '--fill': `${((s.raw - s.min) / (s.max - s.min)) * 100}%` } as React.CSSProperties}
-                          min={s.min}
-                          max={s.max}
-                          step={s.step}
-                          value={s.raw}
-                          onChange={(e) => s.onChange(Number(e.target.value))}
-                        />
-                      </div>
-                      <div className="-mt-1.5 flex justify-between text-xs text-[var(--faint)]">
-                        <span>{s.min}</span>
-                        <span>{s.max}</span>
-                      </div>
-                    </div>
-                  ))}
-
-                  {/* before / after bars */}
-                  <div className="space-y-3 border-t border-[var(--line)] pt-6" aria-hidden>
-                    {[
-                      { label: 'Before', v: estRating, cls: 'bg-[var(--red)]' },
-                      { label: 'After removal', v: estNewRating, cls: 'bg-gradient-to-r from-[var(--primary)] to-[var(--primary-bright)]' },
-                    ].map((b) => (
-                      <div key={b.label} className="flex items-center gap-3">
-                        <span className="w-[92px] shrink-0 text-xs font-semibold text-[var(--muted)]">{b.label}</span>
-                        <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-[var(--lavender-2)]">
-                          <div className={`bar-anim h-full rounded-full ${b.cls}`} style={{ width: `${(b.v / 5) * 100}%` }} />
-                        </div>
-                        <span className="w-8 shrink-0 text-right text-sm font-semibold tabular-nums">{b.v.toFixed(1)}</span>
-                      </div>
-                    ))}
-                  </div>
-                  <p className="text-[13px] leading-[1.6] text-[var(--muted)]">
-                    Estimate only — your final rating depends on Google and your full review
-                    history. Only policy-violating reviews can be reported for removal.
+              <div className="mt-10 grid grid-cols-1 overflow-hidden rounded-[24px] border border-[var(--line)] bg-white shadow-[var(--shadow-card)] lg:grid-cols-2">
+                <div className="space-y-6 p-6 sm:p-10">
+                  <p className="text-[16px] leading-relaxed text-[var(--muted)]">
+                    Enter the numbers from your Google Business Profile to estimate the effect of removing 1-star reviews.
                   </p>
+                  {[
+                    { id: 'est-rating', label: 'Current Google rating', hint: 'Your displayed rating, from 1 to 5.', value: estRating, min: 1, max: 5, step: 0.1, change: setEstRating },
+                    { id: 'est-total', label: 'Total number of reviews', hint: 'All reviews on your profile.', value: estTotal, min: 1, max: 1000000, step: 1, change: setEstTotal },
+                    { id: 'est-remove', label: 'Number of 1-star reviews to remove', hint: 'Count only 1-star reviews. The estimate limits this to a possible number.', value: estRemoveCapped, min: 0, max: Math.max(0, maxRemovable), step: 1, change: setEstRemove },
+                  ].map((field) => <CalculatorInput key={field.id} {...field} />)}
                 </div>
-
-                <div className="relative flex flex-col items-center justify-center overflow-hidden border-t border-[var(--line)] bg-[var(--plum-deep)] p-8 text-center text-white sm:p-10 lg:border-l lg:border-t-0">
-                  <div aria-hidden className="orb-a absolute -right-20 -top-20 h-56 w-56 rounded-full bg-[rgba(139,92,246,0.35)] blur-3xl" />
-                  <p className="label-caps relative text-[#c4b5fd]">Estimated new rating</p>
-                  {/* semicircular gauge */}
-                  <div className="relative mt-2">
-                    <svg width="220" height="128" viewBox="0 0 220 128" aria-hidden>
-                      <path d="M 26 118 A 84 84 0 0 1 194 118" fill="none" stroke="rgba(255,255,255,0.14)" strokeWidth="13" strokeLinecap="round" />
-                      <path
-                        className="gauge-arc"
-                        d="M 26 118 A 84 84 0 0 1 194 118"
-                        fill="none"
-                        stroke="url(#gaugeGrad)"
-                        strokeWidth="13"
-                        strokeLinecap="round"
-                        strokeDasharray={gaugeArc}
-                        strokeDashoffset={gaugeOffset}
-                      />
-                      <defs>
-                        <linearGradient id="gaugeGrad" x1="0" y1="0" x2="1" y2="0">
-                          <stop offset="0%" stopColor="#8b5cf6" />
-                          <stop offset="100%" stopColor="#c4b5fd" />
-                        </linearGradient>
-                      </defs>
-                    </svg>
-                    <p className="absolute inset-x-0 bottom-0 text-[64px] font-[650] leading-none tracking-[-0.04em] tabular-nums">
-                      {animatedRating.toFixed(1)}
+                <div className="flex flex-col justify-center border-t border-[var(--line)] bg-[var(--plum-deep)] p-6 text-white sm:p-10 lg:border-l lg:border-t-0">
+                  <p className="label-caps text-[#c4b5fd]">Estimated rating after removal</p>
+                  <div className="mt-3" aria-live="polite">
+                    <p className="text-[64px] font-[650] leading-none tracking-[-0.04em] tabular-nums">{estNewRating.toFixed(2)} <span className="text-xl font-normal text-white/60">/ 5</span></p>
+                    <p className="mt-3 text-sm text-white/75">
+                      {estGain > 0.00001 ? '+' + estGain.toFixed(2) + ' rating points compared with today' : 'No estimated change'}
                     </p>
                   </div>
-                  <div className="relative mt-3"><Stars value={estNewRating} size={20} /></div>
-                  <p className="relative mt-4 text-sm text-white/70">
-                    from {estRating.toFixed(1)} across {estTotal} reviews
-                    {estRemoveCapped > 0 && <> · removing {estRemoveCapped} × 1-star</>}
+                  <div className="mt-6 grid grid-cols-2 gap-4 border-t border-white/20 pt-5 text-sm">
+                    <div><p className="text-white/65">Current rating</p><p className="mt-1 text-xl font-semibold">{estRating.toFixed(1)} / 5</p></div>
+                    <div><p className="text-white/65">Reviews remaining</p><p className="mt-1 text-xl font-semibold">{estTotal - estRemoveCapped}</p></div>
+                  </div>
+                  <p className="mt-5 text-sm leading-relaxed text-white/70">
+                    This estimate assumes every removed review has 1 star. Google decides which reviews qualify for removal. Actual results may differ because your displayed rating is rounded.
                   </p>
-                  <p
-                    key={estGain.toFixed(2)}
-                    className={`anim-badge-pop relative mt-4 rounded-full px-3.5 py-1.5 text-sm font-semibold ${
-                      estGain > 0.005 ? 'bg-[var(--lavender-2)] text-[var(--primary-strong)]' : 'bg-white/10 text-white/70'
-                    }`}
-                    aria-live="polite"
-                  >
-                    {estGain > 0.005 ? `+${estGain.toFixed(2)} stars` : 'Move a slider to see the change'}
-                  </p>
-                  <a href="#free-audit" className={`${btnBlack} relative mt-8 ring-1 ring-white/25`}>
+                  <a href="#free-audit" className={btnBlack + ' mt-6 self-start ring-1 ring-white/25'}>
                     Get my free audit <ArrowRight size={16} className={btnArrow} />
                   </a>
                 </div>
               </div>
             </Reveal>
-
             <div className="mt-20 lg:mt-24">
               <Reveal>
                 <h3 className="text-[clamp(1.6rem,3.5vw,2.25rem)] font-[650] tracking-[-0.03em]">
@@ -1772,6 +1740,8 @@ export default function App() {
     </div>
   );
 }
+
+
 
 
 
